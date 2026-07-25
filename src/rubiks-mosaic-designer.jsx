@@ -1,4 +1,12 @@
 import { useState, useRef, useCallback } from "react";
+import { useSearchParams } from "react-router";
+
+function decodeGrid(d) {
+  if (!d || d.length !== TOTAL) return null;
+  const parsed = Array.from(d).map(Number);
+  if (parsed.some((v) => isNaN(v) || v < 0 || v >= 6)) return null;
+  return parsed;
+}
 
 // Official-ish Rubik's sticker colors
 const COLORS = [
@@ -14,10 +22,12 @@ const SIZE = 30; // 30x30 stickers = 10x10 cubes
 const TOTAL = SIZE * SIZE;
 
 export default function RubiksMosaicDesigner() {
-  const [grid, setGrid] = useState(() => new Array(TOTAL).fill(0));
+  const [searchParams] = useSearchParams();
+  const [grid, setGrid] = useState(() => decodeGrid(searchParams.get("d")) ?? new Array(TOTAL).fill(0));
   const [selected, setSelected] = useState(2); // start with red
   const [cellPx, setCellPx] = useState(12);
   const [history, setHistory] = useState([]);
+  const [copied, setCopied] = useState(false);
   const painting = useRef(false);
   const strokeSnapshot = useRef(null);
   const gridRef = useRef(null);
@@ -83,6 +93,15 @@ export default function RubiksMosaicDesigner() {
   const clearAll = () => {
     setHistory((h) => [...h.slice(-49), grid]);
     setGrid(new Array(TOTAL).fill(0));
+  };
+
+  const shareLink = () => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("d", grid.join(""));
+    navigator.clipboard.writeText(url.toString()).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
   };
 
   const exportPNG = () => {
@@ -234,6 +253,9 @@ export default function RubiksMosaicDesigner() {
         <button onClick={exportPNG} style={btnStyle(false)}>
           ⬇ Save PNG
         </button>
+        <button onClick={shareLink} style={btnStyle(false)}>
+          {copied ? "✓ Copied!" : "🔗 Share Link"}
+        </button>
         <button onClick={() => setCellPx((s) => Math.max(8, s - 2))} style={btnStyle(cellPx <= 8)}>
           −
         </button>
@@ -266,10 +288,6 @@ export default function RubiksMosaicDesigner() {
           {cubes}
         </div>
       </div>
-
-      <p style={{ fontSize: 11, color: "#666", marginTop: 12, textAlign: "center", maxWidth: 340 }}>
-        The numbers under each color show how many stickers of that color your design uses.
-      </p>
     </div>
   );
 }
